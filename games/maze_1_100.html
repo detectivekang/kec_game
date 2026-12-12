@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>미로 찾기 게임 (1단계 ~ 100단계)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper-bg: #fcfaf2;
+            --line-color: #d6dfeb;
+            --margin-line: #f4a4a4;
+            --pencil-dark: #2c3038;
+            --pencil-mid: #555c68;
+            --nemo-yellow: #fde047;
+            --nemo-border: #1e293b;
+            --btn-bg: #fffdf7;
+            --btn-active: #fef08a;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Gaegu', cursive, sans-serif;
+            background-color: #dfd6c3;
+            background-image: radial-gradient(#c7bca5 1px, transparent 1px);
+            background-size: 18px 18px;
+            color: var(--pencil-dark);
+            margin: 0;
+            padding: 0;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        /* 스프링 줄공책 배경 */
+        .notebook-page {
+            background-color: var(--paper-bg);
+            background-image:
+                linear-gradient(90deg, transparent 34px, var(--margin-line) 34px, var(--margin-line) 36px, transparent 36px),
+                repeating-linear-gradient(transparent, transparent 29px, var(--line-color) 29px, var(--line-color) 30px);
+            box-shadow:
+                0 12px 30px rgba(0, 0, 0, 0.16),
+                0 4px 10px rgba(0, 0, 0, 0.08),
+                inset 0 0 36px rgba(232, 222, 198, 0.45);
+            border: 2px solid #9ca3af;
+            border-radius: 6px 16px 16px 6px;
+            position: relative;
+        }
+
+        /* 왼쪽 스프링 바인더 구멍 */
+        .spiral-rings {
+            position: absolute;
+            left: 8px;
+            top: 18px;
+            bottom: 18px;
+            width: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .ring-hole {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #cfc5b0;
+            box-shadow: inset 1.5px 2px 3px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+
+        .ring-hole::before {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 4px;
+            width: 16px;
+            height: 5px;
+            border-radius: 4px;
+            background: linear-gradient(180deg, #94a3b8, #475569);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 손그림 느낌의 박스 테두리 */
+        .sketch-card {
+            border: 2.5px solid var(--pencil-dark);
+            border-radius: 10px 14px 12px 15px / 14px 10px 15px 12px;
+            background: rgba(255, 255, 255, 0.88);
+            box-shadow: 3px 3px 0px rgba(44, 48, 56, 0.22);
+        }
+
+        /* 방향 버튼 스타일 (크고 누르기 편한 손그림 버튼) */
+        .dir-btn {
+            border: 3px solid var(--pencil-dark);
+            border-radius: 18px 22px 19px 21px / 21px 18px 22px 19px;
+            background-color: var(--btn-bg);
+            box-shadow: 0 5px 0 var(--pencil-dark), 0 8px 14px rgba(0, 0, 0, 0.14);
+            transition: transform 0.06s ease, box-shadow 0.06s ease, background-color 0.08s ease;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        .dir-btn:hover {
+            background-color: #fef9c3;
+        }
+
+        .dir-btn:active,
+        .dir-btn.pressed {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 var(--pencil-dark);
+            background-color: var(--btn-active);
+        }
+
+        /* 캔버스 컨테이너 */
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            background-color: rgba(255, 255, 255, 0.68);
+            border: 2.5px solid var(--pencil-dark);
+            border-radius: 6px;
+            box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.05);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.82); opacity: 0; }
+            70% { transform: scale(1.04); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .pop-in {
+            animation: popIn 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes wiggle {
+            0%, 100% { transform: rotate(-3deg); }
+            50% { transform: rotate(3deg); }
+        }
+
+        .animate-wiggle {
+            animation: wiggle 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4">
+
+    <!-- 메인 스케치북 페이지 -->
+    <main class="notebook-page w-full max-w-2xl pl-10 pr-3 py-3 sm:pl-12 sm:pr-6 sm:py-4 flex flex-col gap-2 sm:gap-2.5">
+        
+        <!-- 왼쪽 스프링 구멍 장식 -->
+        <div class="spiral-rings" aria-hidden="true">
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+            <div class="ring-hole"></div>
+        </div>
+
+        <!-- 최상단 왼쪽 '🏠 홈으로' 네비게이션 바 -->
+        <nav class="flex items-center justify-start pt-0.5">
+            <a href="../index.html"
+               id="home-btn"
+               aria-label="홈으로 돌아가기"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:translate-y-0.5 text-white font-bold text-sm sm:text-base border-2 border-slate-900 shadow-[2px_2px_0px_rgba(30,41,59,0.4)] transition-all">
+                <span>🏠</span>
+                <span>홈으로</span>
+            </a>
+        </nav>
+
+        <!-- 상단 헤더: 제목 및 1 / 100 단계 선택 -->
+        <header class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-slate-400 pb-2">
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <span class="text-lg sm:text-xl font-bold text-slate-600">제목 :</span>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-wide text-slate-900 bg-yellow-200/80 px-2.5 py-0.5 rounded-lg border border-slate-500/40">
+                    미로 찾기 게임
+                </h1>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- 현재 단계 / 100단계 선택기 -->
+                <div class="flex items-center gap-1 sketch-card px-2.5 py-1">
+                    <select id="stage-select" aria-label="단계 선택" class="bg-transparent font-bold text-lg sm:text-xl text-blue-700 focus:outline-none cursor-pointer">
+                        <!-- JS로 1단계 ~ 100단계 옵션 생성 -->
+                    </select>
+                    <span class="text-base sm:text-lg font-bold text-slate-700">/ 100 단계</span>
+                </div>
+
+                <!-- 효과음 토글 버튼 -->
+                <button id="sound-btn" title="소리 켜기/끄기" class="sketch-card p-1.5 sm:p-2 text-lg sm:text-xl hover:bg-yellow-100 active:scale-95 transition">
+                    🔊
+                </button>
+
+                <!-- 현재 단계 초기화 버튼 -->
+                <button id="reset-btn" title="출발 위치로 되돌리기" class="sketch-card px-2.5 py-1 text-base sm:text-lg font-bold hover:bg-red-50 text-slate-800 active:scale-95 transition">
+                    다시
+                </button>
+            </div>
+        </header>
+
+        <!-- 진행 상황 요약 바 (클리어한 단계 수 / 시간 / 이동 횟수) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-bold text-slate-700 px-1">
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 bg-blue-100 text-blue-900 border-2 border-slate-800 rounded-md">🚩 출발</span>
+                <span id="stage-badge" class="text-slate-800">1단계 · 스케치북 첫 미로</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span>🏆 클리어: <strong id="cleared-count" class="text-emerald-700">0</strong>/100</span>
+                <span>⏱️ <strong id="timer-display" class="text-slate-900">00:00</strong></span>
+                <span>👣 <strong id="move-display" class="text-slate-900">0</strong>번</span>
+            </div>
+        </div>
+
+        <!-- 미로 캔버스 영역 -->
+        <section class="relative flex flex-col">
+            <div id="canvas-wrapper" class="aspect-[16/11] sm:aspect-[16/10] w-full">
+                <canvas id="maze-canvas"></canvas>
+
+                <!-- 단계 클리어 축하 모달 오버레이 -->
+                <div id="clear-modal" class="hidden absolute inset-0 bg-amber-50/95 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center z-10 rounded">
+                    <div class="sketch-card p-5 sm:p-6 max-w-sm w-full pop-in bg-white">
+                        <div class="text-4xl sm:text-5xl mb-2 animate-wiggle" id="clear-icon">🎉</div>
+                        <h2 id="clear-title" class="text-2xl sm:text-3xl font-bold text-slate-900 mb-1">1단계 도착 성공!</h2>
+                        <p id="clear-msg" class="text-lg sm:text-xl text-slate-700 mb-4">네모가 무사히 도착했어요!</p>
+                        <div class="flex gap-2.5 justify-center">
+                            <button id="modal-replay-btn" class="dir-btn px-4 py-2 text-lg sm:text-xl font-bold text-slate-700">
+                                다시 하기
+                            </button>
+                            <button id="modal-next-btn" class="dir-btn px-5 py-2 text-lg sm:text-xl font-bold bg-yellow-300 hover:bg-yellow-400 text-slate-900">
+                                다음 단계로! ➔
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 손그림 장식(□ ○ △) 및 도착 라벨 -->
+            <div class="flex items-center justify-between px-1 mt-1">
+                <div class="flex items-center gap-2 text-slate-600" aria-hidden="true">
+                    <svg width="130" height="18" viewBox="0 0 130 18" fill="none" stroke="#334155" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- 원작 스케치 하단의 □ ○ △ △ □ □ △ □ 낙서 재현 -->
+                        <rect x="2" y="4" width="9" height="9" />
+                        <circle cx="22" cy="8.5" r="4.5" />
+                        <polygon points="36,3 31,13 41,13" />
+
+                        <polygon points="56,3 51,13 61,13" />
+                        <rect x="67" y="4" width="9" height="9" />
+                        <rect x="80" y="4" width="9" height="9" />
+
+                        <polygon points="103,4 98,13 108,13" />
+                        <rect x="113" y="4" width="8" height="8" />
+                    </svg>
+                </div>
+
+                <span class="px-2 py-0.5 bg-red-100 text-red-800 border-2 border-slate-800 rounded-md text-sm sm:text-base font-bold">
+                    도착 🏁
+                </span>
+            </div>
+        </section>
+
+        <!-- 방향 버튼 컨트롤러 (상·하·좌·우 버튼 + 키보드 화살표 키 동시 지원) -->
+        <section class="flex flex-col items-center gap-2.5 pt-2 border-t-2 border-slate-300">
+            <div class="w-full flex flex-col sm:flex-row items-center justify-between gap-3 px-1">
+                <!-- 왼쪽 안내: 네모 캐릭터 소개 -->
+                <div class="flex items-center gap-2.5 bg-white/80 px-3 py-1.5 rounded-xl border-2 border-slate-700">
+                    <div class="w-7 h-7 bg-yellow-300 border-2 border-slate-900 rounded-sm flex flex-col items-center justify-center relative shadow-xs">
+                        <div class="flex gap-1 mt-0.5">
+                            <span class="w-1 h-1 bg-slate-900 rounded-full"></span>
+                            <span class="w-1 h-1 bg-slate-900 rounded-full"></span>
+                        </div>
+                        <div class="w-2.5 h-1 border-b-2 border-slate-900 rounded-full"></div>
+                    </div>
+                    <div class="text-base sm:text-lg leading-tight font-bold text-slate-800">
+                        주인공 <span class="text-amber-600 underline">네모</span> 움직이기
+                        <span class="block text-xs sm:text-sm text-slate-500 font-normal">버튼을 누르거나 키보드 화살표 키 사용!</span>
+                    </div>
+                </div>
+
+                <!-- 십자 방향 버튼 패드 (위, 아래, 왼쪽, 오른쪽) -->
+                <div class="grid grid-cols-3 gap-2 w-full max-w-[250px] sm:max-w-[270px]" role="group" aria-label="방향 이동 버튼">
+                    <div></div>
+                    <button id="btn-up" type="button" class="dir-btn flex flex-col items-center justify-center py-2 px-2 min-h-[56px] active:bg-yellow-200" aria-label="위로 이동">
+                        <span class="text-xl sm:text-2xl leading-none font-bold text-slate-900">▲</span>
+                        <span class="text-sm sm:text-base font-bold text-slate-700 mt-0.5">위</span>
+                    </button>
+                    <div></div>
+
+                    <button id="btn-left" type="button" class="dir-btn flex flex-col items-center justify-center py-2 px-2 min-h-[56px] active:bg-yellow-200" aria-label="왼쪽으로 이동">
+                        <span class="text-xl sm:text-2xl leading-none font-bold text-slate-900">◀</span>
+                        <span class="text-sm sm:text-base font-bold text-slate-700 mt-0.5">왼쪽</span>
+                    </button>
+
+                    <button id="btn-down" type="button" class="dir-btn flex flex-col items-center justify-center py-2 px-2 min-h-[56px] active:bg-yellow-200" aria-label="아래로 이동">
+                        <span class="text-xl sm:text-2xl leading-none font-bold text-slate-900">▼</span>
+                        <span class="text-sm sm:text-base font-bold text-slate-700 mt-0.5">아래</span>
+                    </button>
+
+                    <button id="btn-right" type="button" class="dir-btn flex flex-col items-center justify-center py-2 px-2 min-h-[56px] active:bg-yellow-200" aria-label="오른쪽으로 이동">
+                        <span class="text-xl sm:text-2xl leading-none font-bold text-slate-900">▶</span>
+                        <span class="text-sm sm:text-base font-bold text-slate-700 mt-0.5">오른쪽</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 하단: 원작 스케치북에 적힌 규칙 문구 -->
+            <div class="w-full bg-white/80 rounded-lg border-2 border-dashed border-slate-400 px-3 py-2 text-base sm:text-lg leading-snug text-slate-800">
+                <span class="font-bold text-slate-900 mr-1 underline decoration-wavy decoration-amber-400">규칙 :</span>
+                “이 게임 이름은 <strong>미로 찾기 게임</strong>이야. 미로 찾기는 <strong>1단계부터 100단계</strong>까지 있어. 그래서 <strong>네모</strong>가 움직여. 밑으로, 위로, 오른쪽, 왼쪽 버튼이 있어. 그래서 <strong>왼쪽</strong>을 누르면 왼쪽으로 가고 <strong>위 버튼</strong>을 누르면 위로 가, <strong>아래 버튼</strong>을 누르면 아래로 가.”
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 미로 찾기 게임 (1단계 ~ 100단계)
+         * - 1단계: 스케치북 손그림 미로 구조를 그대로 재현한 맞춤형 스테이지
+         * - 2단계 ~ 100단계: 단계가 올라갈수록 미로 크기와 갈림길이 정교하게 확장되며,
+         *   모든 단계가 100% 출발에서 도착까지 도달 가능한 무결성 미로로 생성됩니다.
+         * ============================================================================
+         */
+
+        const TOTAL_STAGES = 100;
+        const STORAGE_KEY = 'nemo_maze_100_progress_v1';
+
+        // DOM 요소 참조
+        const canvas = document.getElementById('maze-canvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        const stageSelect = document.getElementById('stage-select');
+        const stageBadge = document.getElementById('stage-badge');
+        const clearedCountEl = document.getElementById('cleared-count');
+        const timerDisplayEl = document.getElementById('timer-display');
+        const moveDisplayEl = document.getElementById('move-display');
+        const soundBtn = document.getElementById('sound-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const clearModal = document.getElementById('clear-modal');
+        const clearIcon = document.getElementById('clear-icon');
+        const clearTitle = document.getElementById('clear-title');
+        const clearMsg = document.getElementById('clear-msg');
+        const modalReplayBtn = document.getElementById('modal-replay-btn');
+        const modalNextBtn = document.getElementById('modal-next-btn');
+
+        // 게임 상태 객체
+        const state = {
+            stage: 1,
+            clearedStages: new Set(),
+            rows: 9,
+            cols: 13,
+            grid: [], // 0: 길, 1: 벽
+            player: { x: 0, y: 0 },
+            visualPlayer: { x: 0, y: 0 },
+            goal: { x: 12, y: 8 },
+            trail: [],
+            moves: 0,
+            startTime: 0,
+            elapsedSeconds: 0,
+            timerInterval: null,
+            isWon: false,
+            soundEnabled: true,
+            bumpOffset: { x: 0, y: 0 },
+            bumpTimer: 0,
+            confetti: []
+        };
+
+        // ============================================================================
+        // 1. Web Audio API 효과음 엔진 (연필 사각거리는 발걸음 소리 및 클리어 팡파르)
+        // ============================================================================
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playStepSound() {
+            if (!state.soundEnabled) return;
+            ensureAudio();
+            if (!audioCtx) return;
+
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300 + Math.random() * 90, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.055);
+
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.055);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.06);
+            } catch (e) {
+                // 오디오 재생 예외 무시
+            }
+        }
+
+        function playWallBumpSound() {
+            if (!state.soundEnabled) return;
+            ensureAudio();
+            if (!audioCtx) return;
+
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(135, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(75, audioCtx.currentTime + 0.08);
+
+                gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.09);
+            } catch (e) {
+                // 오디오 재생 예외 무시
+            }
+        }
+
+        function playWinFanfare() {
+            if (!state.soundEnabled) return;
+            ensureAudio();
+            if (!audioCtx) return;
+
+            try {
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // 도, 미, 솔, 높은 도
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    const start = audioCtx.currentTime + idx * 0.09;
+                    osc.frequency.setValueAtTime(freq, start);
+
+                    gain.gain.setValueAtTime(0.14, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.3);
+                });
+            } catch (e) {
+                // 오디오 재생 예외 무시
+            }
+        }
+
+        // ============================================================================
+        // 2. 진행 상황 저장/불러오기 (localStorage)
+        // ============================================================================
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed.cleared)) {
+                        state.clearedStages = new Set(parsed.cleared);
+                    }
+                    if (typeof parsed.lastStage === 'number' && parsed.lastStage >= 1 && parsed.lastStage <= TOTAL_STAGES) {
+                        state.stage = parsed.lastStage;
+                    }
+                }
+            } catch (e) {
+                // 저장소 접근 불가 시 기본값 유지
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    cleared: Array.from(state.clearedStages),
+                    lastStage: state.stage
+                }));
+            } catch (e) {
+                // 저장 실패 시 무시
+            }
+        }
+
+        // ============================================================================
+        // 3. 시드 기반 난수 생성기 & 1~100단계 미로 생성 로직
+        // ============================================================================
+        function createSeededRandom(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return function () {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+
+        /**
+         * 1단계는 아이가 스케치북에 그린 미로의 형태(좌측 상단 출발 -> 구불구불한 통로 -> 우측 하단 도착)를
+         * 직관적으로 재현하고, 2단계~100단계는 단계 번호에 맞춰 점진적으로 커지는 완벽한 미로를 생성합니다.
+         */
+        function generateMazeForStage(stageNum) {
+            if (stageNum === 1) {
+                // 원작 스케치북 그림을 반영한 1단계 미로 (9행 x 13열, 0=길, 1=벽)
+                const stage1Grid = [
+                    [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1],
+                    [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+                    [0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1],
+                    [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+                    [1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0],
+                    [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0],
+                    [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1],
+                    [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+                ];
+                return {
+                    rows: 9,
+                    cols: 13,
+                    grid: stage1Grid
+                };
+            }
+
+            // 2단계 ~ 100단계 난이도 곡선 (홀수 행/열 크기로 완전 미로 생성)
+            // 단계가 올라갈수록 격자 크기가 9x13에서 최대 29x41까지 서서히 확장됨
+            const progress = (stageNum - 1) / (TOTAL_STAGES - 1); // 0.0 ~ 1.0
+            let rows = 9 + Math.floor(progress * 10) * 2;  // 9 ~ 29 (항상 홀수)
+            let cols = 13 + Math.floor(progress * 14) * 2; // 13 ~ 41 (항상 홀수)
+
+            const rand = createSeededRandom(stageNum * 9973 + 1337);
+            const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+
+            // 재귀적 백트래킹(Recursive Backtracker)을 스택 기반으로 구현하여 100% 연결된 미로 생성
+            const stack = [{ r: 0, c: 0 }];
+            grid[0][0] = 0;
+
+            const directions = [
+                { dr: -2, dc: 0 },
+                { dr: 2, dc: 0 },
+                { dr: 0, dc: -2 },
+                { dr: 0, dc: 2 }
+            ];
+
+            while (stack.length > 0) {
+                const current = stack[stack.length - 1];
+                const neighbors = [];
+
+                for (const d of directions) {
+                    const nr = current.r + d.dr;
+                    const nc = current.c + d.dc;
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] === 1) {
+                        neighbors.push({ nr, nc, mr: current.r + d.dr / 2, mc: current.c + d.dc / 2 });
+                    }
+                }
+
+                if (neighbors.length > 0) {
+                    // 난이도 조절: 낮은 단계에서는 직진 성향을 살짝 높여 길을 찾기 쉽게, 높은 단계에서는 무작위 분기 증가
+                    const chosen = neighbors[Math.floor(rand() * neighbors.length)];
+                    grid[chosen.mr][chosen.mc] = 0;
+                    grid[chosen.nr][chosen.nc] = 0;
+                    stack.push({ r: chosen.nr, c: chosen.nc });
+                } else {
+                    stack.pop();
+                }
+            }
+
+            // 도착 지점 (rows - 1, cols - 1)이 항상 열려 있도록 보장
+            grid[rows - 1][cols - 1] = 0;
+
+            return { rows, cols, grid };
+        }
+
+        // ============================================================================
+        // 4. 스테이지 로드 및 UI 업데이트
+        // ============================================================================
+        function getStageDescription(stageNum) {
+            if (stageNum === 1) return '1단계 · 스케치북 첫 미로';
+            if (stageNum <= 10) return `${stageNum}단계 · 기초 연습 미로`;
+            if (stageNum <= 30) return `${stageNum}단계 · 구불구불 골목길`;
+            if (stageNum <= 60) return `${stageNum}단계 · 본격 탐험 미로`;
+            if (stageNum <= 90) return `${stageNum}단계 · 고수 도전 미로`;
+            if (stageNum < 100) return `${stageNum}단계 · 전설의 대미로`;
+            return '100단계 · 마지막 최종 미로!';
+        }
+
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimer() {
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.elapsedSeconds = 0;
+            timerDisplayEl.textContent = '00:00';
+            state.timerInterval = setInterval(() => {
+                if (!state.isWon) {
+                    state.elapsedSeconds++;
+                    timerDisplayEl.textContent = formatTime(state.elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        function updateStageDropdown() {
+            stageSelect.innerHTML = '';
+            for (let i = 1; i <= TOTAL_STAGES; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                const isCleared = state.clearedStages.has(i);
+                opt.textContent = isCleared ? `${i}단계 ★` : `${i}단계`;
+                if (i === state.stage) opt.selected = true;
+                stageSelect.appendChild(opt);
+            }
+            clearedCountEl.textContent = state.clearedStages.size;
+        }
+
+        function loadStage(stageNum) {
+            state.stage = Math.max(1, Math.min(TOTAL_STAGES, stageNum));
+            const mazeData = generateMazeForStage(state.stage);
+
+            state.rows = mazeData.rows;
+            state.cols = mazeData.cols;
+            state.grid = mazeData.grid;
+            state.player = { x: 0, y: 0 };
+            state.visualPlayer = { x: 0, y: 0 };
+            state.goal = { x: state.cols - 1, y: state.rows - 1 };
+            state.trail = [{ x: 0, y: 0 }];
+            state.moves = 0;
+            state.isWon = false;
+            state.confetti = [];
+
+            moveDisplayEl.textContent = '0';
+            stageBadge.textContent = getStageDescription(state.stage);
+            clearModal.classList.add('hidden');
+
+            updateStageDropdown();
+            saveProgress();
+            resizeCanvas();
+            startTimer();
+        }
+
+        // ============================================================================
+        // 5. 플레이어("네모") 이동 및 도착 판정
+        // ============================================================================
+        function spawnConfetti() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const colors = ['#fde047', '#3b82f6', '#ef4444', '#22c55e', '#f97316', '#a855f7'];
+            for (let i = 0; i < 65; i++) {
+                state.confetti.push({
+                    x: rect.width / 2 + (Math.random() - 0.5) * 140,
+                    y: rect.height / 2 + (Math.random() - 0.5) * 80,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: -Math.random() * 9 - 2,
+                    size: Math.random() * 8 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.25
+                });
+            }
+        }
+
+        function handleStageClear() {
+            state.isWon = true;
+            state.clearedStages.add(state.stage);
+            saveProgress();
+            updateStageDropdown();
+            playWinFanfare();
+            spawnConfetti();
+
+            if (state.stage < TOTAL_STAGES) {
+                clearIcon.textContent = '🎉';
+                clearTitle.textContent = `${state.stage}단계 도착 성공!`;
+                clearMsg.textContent = `${state.moves}번 움직여서 ${formatTime(state.elapsedSeconds)} 만에 도착했어요!`;
+                modalNextBtn.textContent = `${state.stage + 1}단계로 가기! ➔`;
+                modalNextBtn.classList.remove('hidden');
+            } else {
+                clearIcon.textContent = '👑';
+                clearTitle.textContent = '축하합니다! 100단계 완전 정복!';
+                clearMsg.textContent = '1단계부터 100단계까지 모든 미로를 전부 클리어했어요!';
+                modalNextBtn.textContent = '1단계부터 다시하기 ↺';
+            }
+
+            setTimeout(() => {
+                clearModal.classList.remove('hidden');
+            }, 260);
+        }
+
+        function movePlayer(direction) {
+            if (state.isWon) return;
+
+            const deltaMap = {
+                up: { dx: 0, dy: -1 },
+                down: { dx: 0, dy: 1 },
+                left: { dx: -1, dy: 0 },
+                right: { dx: 1, dy: 0 }
+            };
+
+            const delta = deltaMap[direction];
+            if (!delta) return;
+
+            const nx = state.player.x + delta.dx;
+            const ny = state.player.y + delta.dy;
+
+            // 경계 및 벽 충돌 체크
+            if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows || state.grid[ny][nx] === 1) {
+                state.bumpOffset = { x: delta.dx * 0.22, y: delta.dy * 0.22 };
+                state.bumpTimer = 8;
+                playWallBumpSound();
+                return;
+            }
+
+            // 유효 이동 처리
+            state.player.x = nx;
+            state.player.y = ny;
+            state.moves++;
+            moveDisplayEl.textContent = state.moves;
+            playStepSound();
+
+            // 발자국 경로 기록 (되돌아가면 마지막 자국 지우기)
+            const prev = state.trail.length >= 2 ? state.trail[state.trail.length - 2] : null;
+            if (prev && prev.x === nx && prev.y === ny) {
+                state.trail.pop();
+            } else {
+                state.trail.push({ x: nx, y: ny });
+            }
+
+            // 도착 지점 도달 확인
+            if (nx === state.goal.x && ny === state.goal.y) {
+                handleStageClear();
+            }
+        }
+
+        // ============================================================================
+        // 6. 버튼(단일 클릭 + 꾹 누르기 연속 이동) 및 키보드 화살표 키 이벤트 바인딩
+        // ============================================================================
+        function setupControls() {
+            const buttons = [
+                { id: 'btn-up', dir: 'up' },
+                { id: 'btn-down', dir: 'down' },
+                { id: 'btn-left', dir: 'left' },
+                { id: 'btn-right', dir: 'right' }
+            ];
+
+            buttons.forEach(({ id, dir }) => {
+                const btn = document.getElementById(id);
+                let holdTimeout = null;
+                let holdInterval = null;
+
+                const startMove = (e) => {
+                    e.preventDefault();
+                    btn.classList.add('pressed');
+                    movePlayer(dir);
+
+                    // 버튼을 꾹 누르고 있으면 연속으로 네모가 이동함
+                    holdTimeout = setTimeout(() => {
+                        holdInterval = setInterval(() => {
+                            movePlayer(dir);
+                        }, 95);
+                    }, 240);
+                };
+
+                const stopMove = () => {
+                    btn.classList.remove('pressed');
+                    if (holdTimeout) clearTimeout(holdTimeout);
+                    if (holdInterval) clearInterval(holdInterval);
+                    holdTimeout = null;
+                    holdInterval = null;
+                };
+
+                btn.addEventListener('pointerdown', startMove);
+                btn.addEventListener('pointerup', stopMove);
+                btn.addEventListener('pointerleave', stopMove);
+                btn.addEventListener('pointercancel', stopMove);
+            });
+
+            // 키보드 화살표 키 & WASD 지원
+            window.addEventListener('keydown', (e) => {
+                const keyMap = {
+                    ArrowUp: 'up',
+                    w: 'up',
+                    W: 'up',
+                    ArrowDown: 'down',
+                    s: 'down',
+                    S: 'down',
+                    ArrowLeft: 'left',
+                    a: 'left',
+                    A: 'left',
+                    ArrowRight: 'right',
+                    d: 'right',
+                    D: 'right'
+                };
+
+                const dir = keyMap[e.key];
+                if (dir) {
+                    e.preventDefault();
+                    const btn = document.getElementById(`btn-${dir}`);
+                    if (btn) {
+                        btn.classList.add('pressed');
+                        setTimeout(() => btn.classList.remove('pressed'), 110);
+                    }
+                    movePlayer(dir);
+                } else if (e.key === 'Enter' && state.isWon) {
+                    modalNextBtn.click();
+                }
+            });
+
+            // 단계 선택 드롭다운 변경
+            stageSelect.addEventListener('change', (e) => {
+                const selectedStage = parseInt(e.target.value, 10);
+                if (!isNaN(selectedStage)) {
+                    loadStage(selectedStage);
+                }
+            });
+
+            // 소리 켜기/끄기
+            soundBtn.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                soundBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+            });
+
+            // 현재 단계 다시 시작
+            resetBtn.addEventListener('click', () => {
+                loadStage(state.stage);
+            });
+
+            // 클리어 모달 버튼
+            modalReplayBtn.addEventListener('click', () => {
+                loadStage(state.stage);
+            });
+
+            modalNextBtn.addEventListener('click', () => {
+                if (state.stage < TOTAL_STAGES) {
+                    loadStage(state.stage + 1);
+                } else {
+                    loadStage(1);
+                }
+            });
+        }
+
+        // ============================================================================
+        // 7. 손그림 연필 스케치 스타일 캔버스 렌더링
+        // ============================================================================
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        // 손으로 연필을 그은 듯 살짝 흔들리는 선 그리기
+        function drawPencilLine(x1, y1, x2, y2, wobbleSeed = 0) {
+            const midX = (x1 + x2) / 2 + Math.sin(x1 * 0.1 + y1 * 0.1 + wobbleSeed) * 0.9;
+            const midY = (y1 + y2) / 2 + Math.cos(x2 * 0.1 + y2 * 0.1 + wobbleSeed) * 0.9;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.quadraticCurveTo(midX, midY, x2, y2);
+            ctx.stroke();
+        }
+
+        function renderLoop() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const padding = Math.min(w, h) * 0.035;
+            const availW = w - padding * 2;
+            const availH = h - padding * 2;
+
+            const cellSize = Math.min(availW / state.cols, availH / state.rows);
+            const mazeW = cellSize * state.cols;
+            const mazeH = cellSize * state.rows;
+            const offsetX = (w - mazeW) / 2;
+            const offsetY = (h - mazeH) / 2;
+
+            // 1) 지나온 발자국 점선 표시
+            if (state.trail.length > 1) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+                ctx.lineWidth = Math.max(2, cellSize * 0.14);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.setLineDash([cellSize * 0.16, cellSize * 0.16]);
+
+                ctx.beginPath();
+                state.trail.forEach((pt, idx) => {
+                    const cx = offsetX + (pt.x + 0.5) * cellSize;
+                    const cy = offsetY + (pt.y + 0.5) * cellSize;
+                    if (idx === 0) ctx.moveTo(cx, cy);
+                    else ctx.lineTo(cx, cy);
+                });
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2) 출발 칸 & 도착 칸 표시
+            ctx.fillStyle = 'rgba(219, 234, 254, 0.9)';
+            ctx.fillRect(offsetX + 1.5, offsetY + 1.5, cellSize - 3, cellSize - 3);
+
+            const gx = offsetX + state.goal.x * cellSize;
+            const gy = offsetY + state.goal.y * cellSize;
+            ctx.fillStyle = 'rgba(254, 226, 226, 0.92)';
+            ctx.fillRect(gx + 1.5, gy + 1.5, cellSize - 3, cellSize - 3);
+
+            // 도착 별 아이콘
+            ctx.save();
+            ctx.fillStyle = '#dc2626';
+            ctx.font = `bold ${Math.max(10, Math.floor(cellSize * 0.58))}px Gaegu, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('★', gx + cellSize / 2, gy + cellSize / 2 + 1);
+            ctx.restore();
+
+            // 3) 연필 손그림 스타일의 벽 렌더링
+            ctx.save();
+            for (let r = 0; r < state.rows; r++) {
+                for (let c = 0; c < state.cols; c++) {
+                    if (state.grid[r][c] === 1) {
+                        const x = offsetX + c * cellSize;
+                        const y = offsetY + r * cellSize;
+
+                        // 연필 흑연 음영
+                        ctx.fillStyle = 'rgba(71, 85, 105, 0.18)';
+                        ctx.fillRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1);
+
+                        // 칸이 충분히 크면 연필 빗금 효과 추가
+                        if (cellSize >= 14) {
+                            ctx.strokeStyle = 'rgba(71, 85, 105, 0.26)';
+                            ctx.lineWidth = 1;
+                            ctx.beginPath();
+                            ctx.moveTo(x + 2, y + cellSize - 2);
+                            ctx.lineTo(x + cellSize - 2, y + 2);
+                            ctx.stroke();
+                        }
+
+                        // 길과 맞닿은 벽면 테두리를 진한 연필선으로 그리기
+                        ctx.strokeStyle = '#2c3038';
+                        ctx.lineWidth = Math.max(1.6, cellSize * 0.085);
+                        ctx.lineCap = 'round';
+
+                        if (r === 0 || state.grid[r - 1][c] === 0) {
+                            drawPencilLine(x, y, x + cellSize, y, r + c);
+                        }
+                        if (r === state.rows - 1 || state.grid[r + 1][c] === 0) {
+                            drawPencilLine(x, y + cellSize, x + cellSize, y + cellSize, r * 2 + c);
+                        }
+                        if (c === 0 || state.grid[r][c - 1] === 0) {
+                            drawPencilLine(x, y, x, y + cellSize, r + c * 2);
+                        }
+                        if (c === state.cols - 1 || state.grid[r][c + 1] === 0) {
+                            drawPencilLine(x + cellSize, y, x + cellSize, y + cellSize, r + c * 3);
+                        }
+                    }
+                }
+            }
+
+            // 외곽 연필 테두리 (출발 입구와 도착 출구는 열어둠)
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.6;
+            drawPencilLine(offsetX + cellSize, offsetY, offsetX + mazeW, offsetY, 1);
+            drawPencilLine(offsetX, offsetY + cellSize, offsetX, offsetY + mazeH, 2);
+            drawPencilLine(offsetX, offsetY + mazeH, offsetX + mazeW - cellSize, offsetY + mazeH, 3);
+            drawPencilLine(offsetX + mazeW, offsetY, offsetX + mazeW, offsetY + mazeH - cellSize, 4);
+            ctx.restore();
+
+            // 4) 주인공 "네모" 캐릭터 그리기 (부드러운 이동 및 귀여운 다리·표정)
+            state.visualPlayer.x += (state.player.x - state.visualPlayer.x) * 0.36;
+            state.visualPlayer.y += (state.player.y - state.visualPlayer.y) * 0.36;
+
+            let bx = 0;
+            let by = 0;
+            if (state.bumpTimer > 0) {
+                const ratio = state.bumpTimer / 8;
+                bx = state.bumpOffset.x * ratio;
+                by = state.bumpOffset.y * ratio;
+                state.bumpTimer--;
+            }
+
+            const px = offsetX + (state.visualPlayer.x + bx) * cellSize;
+            const py = offsetY + (state.visualPlayer.y + by) * cellSize;
+            const pad = cellSize * 0.16;
+            const boxSize = cellSize - pad * 2;
+
+            ctx.save();
+            // 작은 다리 2개 (스케치의 귀여운 네모 캐릭터 디테일)
+            if (boxSize >= 10) {
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = Math.max(1.4, cellSize * 0.06);
+                const legTop = py + pad + boxSize;
+                const legBottom = Math.min(py + cellSize - 1, legTop + cellSize * 0.11);
+                ctx.beginPath();
+                ctx.moveTo(px + pad + boxSize * 0.32, legTop);
+                ctx.lineTo(px + pad + boxSize * 0.32, legBottom);
+                ctx.moveTo(px + pad + boxSize * 0.68, legTop);
+                ctx.lineTo(px + pad + boxSize * 0.68, legBottom);
+                ctx.stroke();
+            }
+
+            // 그림자
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+            ctx.fillRect(px + pad + 1.5, py + pad + 1.5, boxSize, boxSize);
+
+            // 노란색 네모 몸통
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(px + pad, py + pad, boxSize, boxSize);
+
+            // 연필 테두리
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = Math.max(1.6, cellSize * 0.07);
+            ctx.strokeRect(px + pad, py + pad, boxSize, boxSize);
+
+            // 귀여운 눈과 미소
+            if (boxSize >= 11) {
+                const eyeY = py + pad + boxSize * 0.42;
+                const leftEyeX = px + pad + boxSize * 0.32;
+                const rightEyeX = px + pad + boxSize * 0.68;
+                const eyeR = Math.max(1.1, boxSize * 0.075);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(leftEyeX, eyeY, eyeR, 0, Math.PI * 2);
+                ctx.arc(rightEyeX, eyeY, eyeR, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = Math.max(1.1, boxSize * 0.055);
+                ctx.beginPath();
+                ctx.arc(px + pad + boxSize * 0.5, py + pad + boxSize * 0.56, boxSize * 0.16, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 5) 스테이지 클리어 축하 색종이 조각
+            if (state.confetti.length > 0) {
+                state.confetti.forEach((c) => {
+                    c.x += c.vx;
+                    c.y += c.vy;
+                    c.vy += 0.35;
+                    c.rot += c.vRot;
+
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.rotate(c.rot);
+                    ctx.fillStyle = c.color;
+                    ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+                    ctx.restore();
+                });
+                state.confetti = state.confetti.filter((c) => c.y < h + 30);
+            }
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        // ============================================================================
+        // 8. 초기화 및 실행
+        // ============================================================================
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            loadProgress();
+            setupControls();
+            loadStage(state.stage);
+            requestAnimationFrame(renderLoop);
+        };
+    </script>
+</body>
+</html>

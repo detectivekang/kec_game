@@ -23,5 +23,11 @@
     "title": "풍선 게임",
     "thumb": "images/balloon_game.JPG",
     "url": "games/balloon_game.html"
-  }
+  },
+  {
+    "title": "미로 찾기 게임",
+    "thumb": "images/maze_1_100.JPG",
+    "url": "games/maze_1_100.html"
+  },
+  
 ]
